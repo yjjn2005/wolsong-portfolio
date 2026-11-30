@@ -2,7 +2,7 @@
 'use strict';
 const $=id=>document.getElementById(id),CFG=window.APP_CONFIG||{},TABS=['dash','acct','stock','allocation','cash','rebalance','dividend','tax','risk','trade','journal','quality','loans'];
 const labels={on:'소유자',o:'구분',b:'증권사',t:'계좌성격',m:'자산'};
-let H=[],issues=[],asof='',rawData=null,symsMap={},currentPin='',demo=false,loaded=false,timer=null,generation=0,pendingLoad=null,pendingQuote=null,busy=false;
+let H=[],issues=[],asof='',rawData=null,symsMap={},currentPin='',currentSid='',demo=false,loaded=false,timer=null,generation=0,pendingLoad=null,pendingQuote=null,busy=false;
 let quoteState={at:null,updated:0,error:'',rates:{KRW:1}},sel={on:'',o:'',b:'',t:'',m:''},query='',sortKey='ev',sortDir=-1,detailKey=null,allOpen=false;
 const won=n=>Number.isFinite(n)?Math.round(n).toLocaleString('ko-KR'):'—';
 const number=n=>n===null||!Number.isFinite(n)?'—':n.toLocaleString('ko-KR',{maximumFractionDigits:6});
@@ -100,7 +100,7 @@ async function request(path,options={},controller){const timeout=setTimeout(()=>
 let person=(()=>{try{return sessionStorage.getItem('wsg_person')||'tc';}catch(e){return 'tc';}})();
 const PEOPLE_NAMES={tc:'월송티앤씨',co:'월송앤컴퍼니',mp:'문앤파인트리',hk:'한규자님',all:'월송그룹 통합'};
 function showPeople(on){const n=$('people');if(!n)return;n.hidden=!on;n.querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.p===person)));if(on&&!H.length)$('data-warning').textContent=PEOPLE_NAMES[person]+' 탭에는 아직 입력된 보유 데이터가 없습니다. 계좌 스캔 자료를 보내 주시면 반영합니다.';}
-const xapi=(path,options={})=>request(path+(path.includes('?')?'&':'?')+'p='+person,{...options,headers:{...(options.headers||{}),'X-PIN':currentPin},cache:'no-store'},new AbortController());
+const xapi=(path,options={})=>request(path+(path.includes('?')?'&':'?')+'p='+person,{...options,headers:{...(options.headers||{}),...(currentPin?{'X-PIN':currentPin}:{}),...(currentSid?{'X-Session':currentSid}:{})},cache:'no-store'},new AbortController());
 async function refresh(){
  if(!loaded||demo||busy)return;
  if(!CFG.api){setStatus('시세 서버 미연결 · 현재 평가금액 유지');return;}
@@ -121,12 +121,12 @@ async function refresh(){
 }
 function start(data,isDemo){clearInterval(timer);timer=null;const normalized=PF.normalize(data);rawData=data;symsMap=normalized.syms||{};if(window.PFX)PFX.start({demo:isDemo,api:xapi});if(window.WTR)WTR.start({demo:isDemo,api:xapi,reload:()=>load(currentPin)});if(window.WPNL)WPNL.start({demo:isDemo,api:xapi});if(window.WLN)WLN.start({demo:isDemo,api:xapi});if(window.WVER)WVER.start({demo:isDemo,api:xapi});H=normalized.rows;issues=normalized.issues;asof=normalized.asof;demo=isDemo;loaded=true;quoteState={at:null,updated:0,error:'',rates:{KRW:1}};sel={on:'',o:'',b:'',t:'',m:''};query='';detailKey=null;allOpen=false;$('q').value='';$('toggleAll').textContent='모두 펼치기';$('gate').hidden=true;$('main').hidden=false;$('mode-label').hidden=!demo;$('demo-notice').hidden=!demo;$('lock').hidden=false;$('refresh').disabled=demo;$('refresh').title=demo?'예시는 가상 기준자료를 사용합니다.':'';initializeFilters();render();showPeople(!isDemo);setStatus(demo?'예시 데이터 · 시세 자동 갱신 안 함':'증권사 기준자료 '+asof);if(!demo){refresh();timer=setInterval(()=>{if(!document.hidden)refresh();},60000);}}
 function clearSensitiveView(){for(const id of ['tiles','dash-brief','dash-allocation','dash-risk','dash-quality','gain','loss','matrix','account-summary','accts','stocks','stock-detail','alloc-market','alloc-owner','alloc-broker','alloc-type','alloc-currency','risk-summary','concentration','contribution','scenario','quality-summary','fx-panel','issues-panel','quote-table','cash-body'])html(id,'');for(const k of Object.keys(sel))html('filter-'+k,'<option value="">전체</option>');$('data-warning').textContent='';$('filter-summary').textContent='전체 자산';$('q').value='';}
-function lock(){generation++;currentPin='';if(window.PFX)PFX.clear();if(window.WTR)WTR.clear();if(window.WPNL)WPNL.clear();if(window.WLN)WLN.clear();if(window.WVER)WVER.clear();if(window.WGRP)WGRP.render({all:[],person:'',demo:false});pendingLoad?.abort();pendingQuote?.abort();pendingLoad=null;pendingQuote=null;clearInterval(timer);timer=null;busy=false;loaded=false;demo=false;H=[];issues=[];asof='';detailKey=null;quoteState={at:null,updated:0,error:'',rates:{KRW:1}};try{localStorage.removeItem('wsg_pin');sessionStorage.removeItem('wsg_pin');}catch(e){}clearSensitiveView();showPeople(false);$('main').hidden=true;$('gate').hidden=false;$('mode-label').hidden=true;$('lock').hidden=true;$('refresh').disabled=true;$('refresh').title='';$('pin').value='';$('gmsg').textContent='';$('unlock').disabled=false;$('demo').disabled=false;setStatus('보유 데이터 대기');$('pin').focus();}
+function lock(){generation++;currentPin='';currentSid='';try{sessionStorage.removeItem('wsg_sid');}catch(e){}if(window.PFX)PFX.clear();if(window.WTR)WTR.clear();if(window.WPNL)WPNL.clear();if(window.WLN)WLN.clear();if(window.WVER)WVER.clear();if(window.WGRP)WGRP.render({all:[],person:'',demo:false});pendingLoad?.abort();pendingQuote?.abort();pendingLoad=null;pendingQuote=null;clearInterval(timer);timer=null;busy=false;loaded=false;demo=false;H=[];issues=[];asof='';detailKey=null;quoteState={at:null,updated:0,error:'',rates:{KRW:1}};try{localStorage.removeItem('wsg_pin');sessionStorage.removeItem('wsg_pin');}catch(e){}clearSensitiveView();showPeople(false);$('main').hidden=true;$('gate').hidden=false;$('mode-label').hidden=true;$('lock').hidden=true;$('refresh').disabled=true;$('refresh').title='';$('pin').value='';$('gmsg').textContent='';$('unlock').disabled=false;$('demo').disabled=false;setStatus('보유 데이터 대기');$('pin').focus();}
 async function load(pin){
  if(!CFG.api)throw new Error('보유 데이터 서버가 설정되지 않았습니다.');
  const token=++generation,controller=new AbortController();pendingLoad?.abort();pendingLoad=controller;$('unlock').disabled=true;$('demo').disabled=true;$('gmsg').textContent='보유 데이터를 확인하는 중…';
- try{const d=await request('/data?p='+person,{headers:{'X-PIN':pin},cache:'no-store'},controller);if(token!==generation)return;currentPin=pin;start(d,false);try{sessionStorage.setItem('wsg_pin',pin);}catch(e){}$('pin').value='';$('gmsg').textContent='';}
- catch(err){if(token===generation){try{sessionStorage.removeItem('wsg_pin');}catch(e){}$('gmsg').textContent=err.name==='AbortError'?'응답시간을 초과했습니다. 다시 시도해 주세요.':err.message;}}
+ try{const d=await request('/data?p='+person,{headers:(!pin&&currentSid)?{'X-Session':currentSid}:{'X-PIN':pin},cache:'no-store'},controller);if(token!==generation)return;if(!pin&&currentSid){currentPin='';}else{currentPin=pin;try{sessionStorage.setItem('wsg_pin',pin);}catch(e){}}start(d,false);$('pin').value='';$('gmsg').textContent='';}
+ catch(err){if(token===generation){try{sessionStorage.removeItem('wsg_pin');if(!pin)sessionStorage.removeItem('wsg_sid');}catch(e){}if(!pin)currentSid='';$('gmsg').textContent=err.name==='AbortError'?'응답시간을 초과했습니다. 다시 시도해 주세요.':err.message;}}
  finally{if(token===generation){pendingLoad=null;$('unlock').disabled=false;$('demo').disabled=false;}}
 }
 $('people').addEventListener('click',e=>{const b=e.target.closest('button[data-p]');if(!b||b.dataset.p===person||!currentPin)return;person=b.dataset.p;try{sessionStorage.setItem('wsg_person',person);}catch(x){}if(window.PFX)PFX.clear();showTab('dash');load(currentPin);});
@@ -143,5 +143,7 @@ let theme='light';try{theme=localStorage.getItem('wsg_theme')||'light';}catch(e)
 try{showTab(localStorage.getItem('wsg_tab')||'dash');}catch(e){}
 // Migrate the previous persistent PIN into this tab's session, then remove local storage.
 let saved='';try{saved=sessionStorage.getItem('wsg_pin')||localStorage.getItem('wsg_pin')||'';localStorage.removeItem('wsg_pin');}catch(e){}
-if(saved)load(saved);else $('pin').focus();
+try{const hm=(location.hash||'').match(/^#s=([A-Za-z0-9_-]{20,64})$/);if(hm){currentSid=hm[1];sessionStorage.setItem('wsg_sid',currentSid);history.replaceState(null,'',location.pathname+location.search);}}catch(e){}
+try{if(!currentSid)currentSid=sessionStorage.getItem('wsg_sid')||'';}catch(e){}
+if(currentSid)load(null);else if(saved)load(saved);else $('pin').focus();
 })();
