@@ -129,7 +129,7 @@ async function load(pin){
  catch(err){if(token===generation){try{sessionStorage.removeItem('wsg_pin');if(!pin)sessionStorage.removeItem('wsg_sid');}catch(e){}if(!pin)currentSid='';$('gmsg').textContent=err.name==='AbortError'?'응답시간을 초과했습니다. 다시 시도해 주세요.':err.message;}}
  finally{if(token===generation){pendingLoad=null;$('unlock').disabled=false;$('demo').disabled=false;}}
 }
-$('people').addEventListener('click',e=>{const b=e.target.closest('button[data-p]');if(!b||b.dataset.p===person||!currentPin)return;person=b.dataset.p;try{sessionStorage.setItem('wsg_person',person);}catch(x){}if(window.PFX)PFX.clear();showTab('dash');load(currentPin);});
+$('people').addEventListener('click',e=>{const b=e.target.closest('button[data-p]');if(!b||b.dataset.p===person||(!currentPin&&!currentSid))return;person=b.dataset.p;try{sessionStorage.setItem('wsg_person',person);}catch(x){}if(window.PFX)PFX.clear();showTab('dash');load(currentPin);});
 $('gform').addEventListener('submit',e=>{e.preventDefault();const p=$('pin').value.trim();if(p)load(p);});
 $('demo').addEventListener('click',()=>{generation++;showTab('dash');start(window.PF_DEMO,true);});$('demo-exit').addEventListener('click',lock);$('lock').addEventListener('click',lock);$('refresh').addEventListener('click',refresh);
 Object.keys(sel).forEach(k=>$('filter-'+k).addEventListener('change',()=>{sel[k]=$('filter-'+k).value;render();}));
